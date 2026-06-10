@@ -1,189 +1,134 @@
-"""CLI do Assistente Automatizado de Pesquisa e Desenvolvimento de Software."""
+"""CLI do pipeline academico comparativo CrewAI vs AutoGen."""
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import unicodedata
-from dataclasses import dataclass
 from pathlib import Path
 
 from dotenv import load_dotenv
 
+from assistente_pds.artifacts import write_artifacts
+from assistente_pds.domain import PipelineRequest
+from assistente_pds.pipeline import AcademicWritingPipeline
+from assistente_pds.references import load_reference_corpus
+from assistente_pds.runners.fake_runner import FakeAcademicRunner
 
-@dataclass(frozen=True)
-class Briefing:
-    """Entrada fornecida ao pipeline de agentes."""
 
-    tema: str
-    objetivo: str
-    restricoes: str
-    processo: str
-    modelo: str
+DEFAULT_MODEL = "gpt-4o-mini"
+DEFAULT_TEMPERATURE = 0.7
+FRAMEWORK_CHOICES = ("both", "crewai", "autogen")
 
 
 def slugify(value: str) -> str:
-    """Gera um identificador ASCII pequeno para nomes de artefatos."""
+    """Gera um identificador ASCII estavel para nomes de artefatos."""
     normalized = unicodedata.normalize("NFKD", value).encode("ascii", "ignore")
     slug = re.sub(r"[^a-z0-9]+", "-", normalized.decode().lower()).strip("-")
-    return slug[:60] or "projeto"
+    return slug[:60] or "tema"
 
 
-def artifact_paths(tema: str, output_dir: Path) -> tuple[Path, Path]:
-    """Define os arquivos de relatorio e log para uma execucao."""
-    stem = slugify(tema)
-    return (
-        output_dir / f"relatorio_{stem}.md",
-        output_dir / f"log_{stem}.json",
-    )
-
-
-def render_demo(briefing: Briefing) -> str:
-    """Produz uma demonstracao deterministica do contrato de saida da crew."""
-    return f"""# Relatorio de Planejamento: {briefing.tema}
-
-> Execucao de demonstracao: este arquivo valida a CLI e o formato de saida.
-> Para pesquisa e analise geradas por agentes, execute sem `--demo` com as
-> chaves de API configuradas.
-
-## Objetivo
-
-{briefing.objetivo}
-
-## Restricoes informadas
-
-{briefing.restricoes}
-
-## Pipeline configurado
-
-1. **Pesquisador tecnico**: busca fontes oficiais e registra evidencias.
-2. **Analista de requisitos**: deriva escopo, requisitos e criterios de aceite.
-3. **Arquiteto de software**: consolida arquitetura, riscos e plano de testes.
-
-Processo selecionado: **{briefing.processo}**. Modelo configurado: **{briefing.modelo}**.
-
-## Estrutura do relatorio em execucao real
-
-- Resumo executivo
-- Fontes consultadas e evidencias
-- Requisitos funcionais e nao funcionais
-- Arquitetura proposta e fluxo de dados
-- Riscos, testes e backlog imediato
-"""
-
-
-def write_demo_artifacts(
-    briefing: Briefing, report_file: Path, log_file: Path
-) -> None:
-    """Grava uma saida local reprodutivel para apresentacao e testes."""
-    report_file.write_text(render_demo(briefing), encoding="utf-8")
-    log = {
-        "modo": "demo",
-        "tema": briefing.tema,
-        "processo": briefing.processo,
-        "modelo": briefing.modelo,
-        "agentes": [
-            "Pesquisador tecnico",
-            "Analista de requisitos",
-            "Arquiteto de software",
-        ],
-        "observacao": "Sem chamadas de LLM ou busca web.",
-    }
-    log_file.write_text(
-        json.dumps(log, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+def selected_frameworks(value: str) -> list[str]:
+    """Converte a opcao de CLI em uma lista ordenada de frameworks."""
+    if value == "both":
+        return ["crewai", "autogen"]
+    return [value]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Cria o parser de argumentos da CLI."""
+    """Cria o parser de argumentos do experimento."""
     parser = argparse.ArgumentParser(
         description=(
-            "Executa uma crew para pesquisar, especificar e arquitetar um "
-            "artefato minimo de software."
+            "Executa um pipeline de redacao academica com agentes Pesquisador, "
+            "Redator e Revisor em CrewAI e/ou AutoGen."
         )
     )
-    parser.add_argument("--tema", required=True, help="Tema do artefato a planejar.")
     parser.add_argument(
-        "--objetivo",
+        "--tema",
         required=True,
-        help="Problema ou objetivo principal do artefato.",
+        help="Tema academico usado como entrada dos agentes.",
     )
     parser.add_argument(
-        "--restricoes",
-        default="MVP executavel, pequeno e testavel.",
-        help="Restricoes tecnicas, de prazo ou de escopo.",
-    )
-    parser.add_argument(
-        "--processo",
-        choices=("hierarquico", "sequencial"),
-        default="hierarquico",
-        help="Processo CrewAI usado na execucao (padrao: hierarquico).",
+        "--framework",
+        choices=FRAMEWORK_CHOICES,
+        default="both",
+        help="Framework executado: crewai, autogen ou both (padrao).",
     )
     parser.add_argument(
         "--modelo",
-        default=os.getenv("MODEL", "gpt-4o-mini"),
-        help="Modelo LLM para agentes e gerente.",
+        default=os.getenv("MODEL", DEFAULT_MODEL),
+        help=f"Modelo LLM usado pelos agentes (padrao: {DEFAULT_MODEL}).",
+    )
+    parser.add_argument(
+        "--temperatura",
+        type=float,
+        default=float(os.getenv("TEMPERATURE", str(DEFAULT_TEMPERATURE))),
+        help=f"Temperatura compartilhada entre frameworks (padrao: {DEFAULT_TEMPERATURE}).",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("outputs"),
-        help="Diretorio onde relatorio e log serao gravados.",
+        default=Path("output"),
+        help="Diretorio dos artefatos gerados.",
     )
     parser.add_argument(
         "--demo",
         action="store_true",
-        help="Valida a CLI e gera artefatos locais sem chamar APIs externas.",
+        help="Gera artefatos deterministicos sem chamadas a LLM ou APIs externas.",
     )
     return parser
 
 
+def build_pipeline(frameworks: list[str], *, demo: bool) -> AcademicWritingPipeline:
+    """Monta o caso de uso com runners reais ou deterministicos."""
+    if demo:
+        return AcademicWritingPipeline(
+            runners={name: FakeAcademicRunner(name) for name in frameworks}
+        )
+
+    runners = {}
+    if "crewai" in frameworks:
+        from assistente_pds.runners.crewai_runner import CrewAIAcademicRunner
+
+        runners["crewai"] = CrewAIAcademicRunner()
+    if "autogen" in frameworks:
+        from assistente_pds.runners.autogen_runner import AutoGenAcademicRunner
+
+        runners["autogen"] = AutoGenAcademicRunner()
+    return AcademicWritingPipeline(runners=runners)
+
+
 def run(argv: list[str] | None = None) -> int:
-    """Interpreta os argumentos e executa o pipeline selecionado."""
+    """Interpreta argumentos, executa o pipeline e grava os artefatos."""
     load_dotenv()
     parser = build_parser()
     args = parser.parse_args(argv)
-    briefing = Briefing(
-        tema=args.tema,
-        objetivo=args.objetivo,
-        restricoes=args.restricoes,
-        processo=args.processo,
-        modelo=args.modelo,
+    topic = args.tema.strip()
+    if not topic:
+        parser.error("--tema nao pode ser vazio")
+    if args.temperatura < 0 or args.temperatura > 2:
+        parser.error("--temperatura deve estar entre 0 e 2")
+
+    frameworks = selected_frameworks(args.framework)
+    if not args.demo and not os.getenv("OPENAI_API_KEY"):
+        parser.error("configure OPENAI_API_KEY antes da execucao real")
+
+    references = load_reference_corpus()
+    request = PipelineRequest(
+        topic=topic,
+        model=args.modelo,
+        temperature=args.temperatura,
+        references=references,
     )
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    report_file, log_file = artifact_paths(briefing.tema, args.output_dir)
+    pipeline = build_pipeline(frameworks, demo=args.demo)
+    results = pipeline.run(request, frameworks)
+    artifacts = write_artifacts(args.output_dir, request, results)
 
-    if args.demo:
-        write_demo_artifacts(briefing, report_file, log_file)
-        print(f"Demonstracao criada em: {report_file}")
-        print(f"Log de demonstracao criado em: {log_file}")
-        return 0
-
-    missing = [
-        key for key in ("OPENAI_API_KEY", "SERPER_API_KEY") if not os.getenv(key)
-    ]
-    if missing:
-        parser.error(
-            "configure as variaveis antes da execucao real: " + ", ".join(missing)
-        )
-
-    from assistente_pds.crew import AssistentePesquisaDesenvolvimentoCrew
-
-    result = AssistentePesquisaDesenvolvimentoCrew(
-        model=briefing.modelo,
-        processo=briefing.processo,
-        output_file=report_file,
-        log_file=log_file,
-    ).kickoff(
-        tema=briefing.tema,
-        objetivo=briefing.objetivo,
-        restricoes=briefing.restricoes,
-    )
-    print(str(result))
-    print(f"Relatorio salvo em: {report_file}")
-    print(f"Log da interacao salvo em: {log_file}")
+    print(f"Rascunho principal salvo em: {artifacts.final_draft}")
+    for framework, path in artifacts.logs.items():
+        print(f"Log {framework} salvo em: {path}")
+    print(f"Metricas salvas em: {artifacts.metrics_csv}")
     return 0
 
 

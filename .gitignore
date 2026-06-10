@@ -9,3 +9,5 @@ dist/
 build/
 outputs/*
 !outputs/.gitkeep
+output/*
+!output/.gitkeep
