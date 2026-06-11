@@ -8,6 +8,7 @@ O arquivo `output/metricas.csv` e gerado por `src/assistente_pds/metrics.py`.
 | --- | --- |
 | `framework` | `crewai` ou `autogen` |
 | `tema` | Tema de entrada |
+| `provider` | `openai` ou `openrouter` |
 | `modelo` | Modelo configurado |
 | `temperatura` | Temperatura configurada |
 | `latencia_s` | Tempo total do runner em segundos |

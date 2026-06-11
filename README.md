@@ -50,13 +50,26 @@ CLI
 CrewAI e AutoGen ficam isolados em runners com o mesmo contrato. A camada de
 aplicacao controla entrada, referencias, metricas e nomes dos arquivos.
 
-Documentacao complementar:
+Toda a documentacao complementar esta concentrada em `docs/`.
 
-- [ARCHITECTURE.md](ARCHITECTURE.md)
-- [EXPERIMENTS.md](EXPERIMENTS.md)
-- [docs/prompts.md](docs/prompts.md)
-- [docs/metricas.md](docs/metricas.md)
-- [REFERENCIAS.md](REFERENCIAS.md)
+Principais documentos:
+
+- [Arquitetura](docs/ARCHITECTURE.md)
+- [Experimentos](docs/EXPERIMENTS.md)
+- [Referencias](docs/REFERENCIAS.md)
+- [Prompts](docs/prompts.md)
+- [Metricas](docs/metricas.md)
+- [Documentacao CrewAI](docs/DOCUMENTACAO_CREWAI.md)
+- [Documentacao AutoGen](docs/DOCUMENTACAO_AUTOGEN.md)
+- [Documentacao geral do teste e resultados](docs/DOCUMENTACAO_TESTE_RESULTADOS.md)
+- [Analise comparativa dos fluxos](docs/ANALISE_COMPARATIVA_FLUXOS.md)
+- [Relatorio de resultados](docs/RELATORIO_RESULTADOS.md)
+
+Diagramas de fluxo:
+
+- [Fluxo CrewAI](docs/fluxo_crewai.png)
+- [Fluxo AutoGen](docs/fluxo_autogen.png)
+- [Fluxo comparativo CrewAI vs AutoGen](docs/fluxo_comparativo_crewai_autogen.png)
 
 ## Instalar
 
@@ -64,7 +77,8 @@ Documentacao complementar:
 python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -r requirements.txt
+python -m pip install -e .
 ```
 
 O projeto requer Python `>=3.11,<3.14`.
@@ -88,7 +102,7 @@ pipeline-academico \
   --demo
 ```
 
-## Executar com LLM
+## Executar com LLM via OpenAI
 
 ```bash
 cp .env.example .env
@@ -100,6 +114,34 @@ pipeline-academico \
   --modelo gpt-4o-mini \
   --temperatura 0.7
 ```
+
+## Executar com LLM via OpenRouter
+
+OpenRouter usa uma API compativel com OpenAI. Para usar esse provedor, preencha
+`OPENROUTER_API_KEY` e selecione `--provider openrouter`.
+
+```bash
+cp .env.example .env
+# Preencha OPENROUTER_API_KEY no .env
+
+pipeline-academico \
+  --tema "Arquiteturas de Agentes LLM" \
+  --framework both \
+  --provider openrouter \
+  --modelo openai/gpt-4o-mini
+```
+
+Tambem e possivel configurar pelo `.env`:
+
+```env
+LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=sk-or-substitua-pela-chave
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+OPENROUTER_MODEL=openai/gpt-4o-mini
+```
+
+Para usar AutoGen com `Swarm`, escolha um modelo do OpenRouter que suporte
+tool/function calling, pois os handoffs dependem dessa capacidade.
 
 O modo real usa:
 
@@ -121,6 +163,7 @@ modo demo, artefatos exigidos e CSV de metricas.
 ```text
 .
 ├── pipeline.py
+├── requirements.txt
 ├── src/assistente_pds/
 │   ├── artifacts.py
 │   ├── domain.py

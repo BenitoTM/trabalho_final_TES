@@ -58,7 +58,13 @@ class CrewAIAcademicRunner:
         """Executa o pipeline CrewAI real."""
         from crewai import Agent, Crew, LLM, Process, Task
 
-        llm = LLM(model=request.model, temperature=request.temperature)
+        llm = LLM(
+            model=request.model,
+            temperature=request.temperature,
+            api_key=request.llm.api_key,
+            base_url=request.llm.base_url,
+            provider=request.llm.provider,
+        )
         researcher = Agent(
             role="Pesquisador",
             goal="Sintetizar referencias locais sobre o tema informado.",
@@ -132,5 +138,9 @@ class CrewAIAcademicRunner:
             token_usage=_token_usage(result, messages, final_text),
             latency_seconds=latency,
             loc=count_loc(Path(__file__)),
-            metadata={"processo": "sequential"},
+            metadata={
+                "processo": "sequential",
+                "provider": request.llm.provider,
+                "base_url": request.llm.base_url or "",
+            },
         )

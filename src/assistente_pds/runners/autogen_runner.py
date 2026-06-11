@@ -63,6 +63,31 @@ def _normalize_messages(messages: list[Any]) -> list[AgentMessage]:
     return normalized
 
 
+def _model_client_kwargs(request: PipelineRequest) -> dict[str, Any]:
+    """Monta argumentos do cliente AutoGen para OpenAI ou OpenRouter."""
+    kwargs: dict[str, Any] = {
+        "model": request.model,
+        "temperature": request.temperature,
+        "parallel_tool_calls": False,
+        "api_key": request.llm.api_key,
+    }
+    if request.llm.base_url:
+        kwargs["base_url"] = request.llm.base_url
+    if request.llm.default_headers:
+        kwargs["default_headers"] = request.llm.default_headers
+    if request.llm.is_openrouter:
+        kwargs["include_name_in_message"] = False
+        kwargs["model_info"] = {
+            "vision": False,
+            "function_calling": True,
+            "json_output": False,
+            "structured_output": False,
+            "family": "unknown",
+            "multiple_system_messages": True,
+        }
+    return kwargs
+
+
 class AutoGenAcademicRunner:
     """Executa Pesquisador, Redator e Revisor com Swarm e HandoffMessage."""
 
@@ -78,11 +103,7 @@ class AutoGenAcademicRunner:
         from autogen_agentchat.teams import Swarm
         from autogen_ext.models.openai import OpenAIChatCompletionClient
 
-        model_client = OpenAIChatCompletionClient(
-            model=request.model,
-            temperature=request.temperature,
-            parallel_tool_calls=False,
-        )
+        model_client = OpenAIChatCompletionClient(**_model_client_kwargs(request))
         system_messages = autogen_system_messages(request)
         researcher = AssistantAgent(
             "pesquisador",
@@ -105,6 +126,7 @@ class AutoGenAcademicRunner:
         team = Swarm(
             participants=[researcher, writer, reviewer],
             termination_condition=TextMentionTermination("FINALIZADO"),
+            max_turns=12,
         )
 
         task = (
@@ -130,5 +152,11 @@ class AutoGenAcademicRunner:
             token_usage=_usage_from_autogen(raw_messages, messages, final_text),
             latency_seconds=latency,
             loc=count_loc(Path(__file__)),
-            metadata={"team": "Swarm", "termination": "TextMentionTermination(FINALIZADO)"},
+            metadata={
+                "team": "Swarm",
+                "termination": "TextMentionTermination(FINALIZADO)",
+                "max_turns": "12",
+                "provider": request.llm.provider,
+                "base_url": request.llm.base_url or "",
+            },
         )

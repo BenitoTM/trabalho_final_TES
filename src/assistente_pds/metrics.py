@@ -52,6 +52,7 @@ def write_metrics_csv(
     fieldnames = [
         "framework",
         "tema",
+        "provider",
         "modelo",
         "temperatura",
         "latencia_s",
@@ -75,6 +76,7 @@ def write_metrics_csv(
                 {
                     "framework": result.framework,
                     "tema": result.topic,
+                    "provider": request.llm.provider,
                     "modelo": request.model,
                     "temperatura": request.temperature,
                     "latencia_s": f"{result.latency_seconds:.3f}",

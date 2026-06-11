@@ -7,6 +7,35 @@ from typing import Literal, Protocol
 
 
 FrameworkName = Literal["crewai", "autogen"]
+ProviderName = Literal["openai", "openrouter"]
+
+
+@dataclass(frozen=True)
+class LLMConfig:
+    """Configuracao do provedor de LLM usado pelos runners reais."""
+
+    provider: ProviderName
+    model: str
+    temperature: float
+    api_key: str | None = None
+    base_url: str | None = None
+    referer: str | None = None
+    app_title: str | None = None
+
+    @property
+    def default_headers(self) -> dict[str, str]:
+        """Cabecalhos opcionais usados por APIs OpenAI-compatible."""
+        headers = {}
+        if self.referer:
+            headers["HTTP-Referer"] = self.referer
+        if self.app_title:
+            headers["X-OpenRouter-Title"] = self.app_title
+        return headers
+
+    @property
+    def is_openrouter(self) -> bool:
+        """Indica se a chamada usa OpenRouter."""
+        return self.provider == "openrouter"
 
 
 @dataclass(frozen=True)
@@ -24,9 +53,18 @@ class PipelineRequest:
     """Entrada unica compartilhada entre CrewAI e AutoGen."""
 
     topic: str
-    model: str
-    temperature: float
+    llm: LLMConfig
     references: list[ReferenceDocument]
+
+    @property
+    def model(self) -> str:
+        """Atalho para manter consumidores e metricas simples."""
+        return self.llm.model
+
+    @property
+    def temperature(self) -> float:
+        """Atalho para manter consumidores e metricas simples."""
+        return self.llm.temperature
 
 
 @dataclass(frozen=True)

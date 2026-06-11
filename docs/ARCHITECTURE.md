@@ -12,9 +12,12 @@ maximizar autonomia dos agentes.
    `PipelineResult`.
 2. **Corpus local**: o Pesquisador recebe apenas referencias versionadas em
    `src/assistente_pds/reference_corpus/`.
-3. **Artefatos centralizados**: runners nao decidem nomes de arquivos. A camada
+3. **Configuracao de LLM centralizada**: `LLMConfig` define provider, modelo,
+   temperatura, chave e `base_url`. Os runners usam essa configuracao para
+   OpenAI direto ou OpenRouter.
+4. **Artefatos centralizados**: runners nao decidem nomes de arquivos. A camada
    `artifacts.py` grava rascunhos, logs, metricas e comparacao.
-4. **Comparacao justa**: modelo, temperatura, corpus e rubrica sao definidos
+5. **Comparacao justa**: modelo, temperatura, corpus e rubrica sao definidos
    uma vez em `PipelineRequest`.
 
 ## Fluxo
@@ -38,6 +41,7 @@ flowchart LR
 | Modulo | Responsabilidade |
 | --- | --- |
 | `domain.py` | Dataclasses e protocolo `PipelineRunner` |
+| `main.py` | CLI e resolucao de provider OpenAI/OpenRouter |
 | `references.py` | Leitura e renderizacao do corpus local |
 | `prompts.py` | Prompts dos tres agentes |
 | `pipeline.py` | Caso de uso que executa runners |

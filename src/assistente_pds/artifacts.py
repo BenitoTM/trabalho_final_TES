@@ -32,6 +32,7 @@ def _render_comparison(request: PipelineRequest, results: list[PipelineResult]) 
     lines = [
         f"# Comparacao CrewAI vs AutoGen: {request.topic}",
         "",
+        f"- Provider: `{request.llm.provider}`",
         f"- Modelo: `{request.model}`",
         f"- Temperatura: `{request.temperature}`",
         f"- Referencias locais: `{len(request.references)}`",

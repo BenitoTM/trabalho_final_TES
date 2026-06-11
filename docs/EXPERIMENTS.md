@@ -4,6 +4,7 @@
 
 | Parametro | Valor padrao |
 | --- | --- |
+| Provedor | `openai` ou `openrouter` |
 | Modelo | `gpt-4o-mini` |
 | Temperatura | `0.7` |
 | Corpus | `src/assistente_pds/reference_corpus/` |
@@ -45,3 +46,9 @@ A hipotese do trabalho e que CrewAI tende a exigir menos codigo para fluxos
 lineares orientados a tarefas, enquanto AutoGen torna a conversa e os handoffs
 mais explicitos. A conclusao deve considerar os dados coletados e a leitura dos
 logs gerados em `output/`.
+
+## OpenRouter
+
+Para testes com OpenRouter, use `--provider openrouter` e um slug de modelo do
+catalogo do OpenRouter. No caso do AutoGen Swarm, o modelo precisa suportar
+tool/function calling, pois os handoffs usam essa capacidade.

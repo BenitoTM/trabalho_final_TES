@@ -2,7 +2,13 @@ import csv
 
 import pytest
 
-from assistente_pds.main import run, selected_frameworks, slugify
+from assistente_pds.main import (
+    build_llm_config,
+    build_parser,
+    run,
+    selected_frameworks,
+    slugify,
+)
 from assistente_pds.references import load_reference_corpus
 
 
@@ -22,7 +28,8 @@ def test_reference_corpus_is_versioned_and_loaded() -> None:
 
 
 def test_demo_creates_required_artifacts_without_external_keys(tmp_path, monkeypatch) -> None:
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
 
     exit_code = run(
         [
@@ -53,16 +60,60 @@ def test_demo_creates_required_artifacts_without_external_keys(tmp_path, monkeyp
 
 
 def test_live_mode_explains_required_openai_key(tmp_path, monkeypatch) -> None:
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
 
     with pytest.raises(SystemExit) as exc_info:
         run(
             [
                 "--tema",
                 "Arquiteturas de Agentes LLM",
+                "--provider",
+                "openai",
                 "--output-dir",
                 str(tmp_path),
             ]
         )
 
     assert exc_info.value.code == 2
+
+
+def test_live_openrouter_mode_requires_openrouter_key(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
+
+    with pytest.raises(SystemExit) as exc_info:
+        run(
+            [
+                "--tema",
+                "Arquiteturas de Agentes LLM",
+                "--provider",
+                "openrouter",
+                "--output-dir",
+                str(tmp_path),
+            ]
+        )
+
+    assert exc_info.value.code == 2
+
+
+def test_openrouter_config_uses_expected_key_and_base_url(monkeypatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "--tema",
+            "Arquiteturas de Agentes LLM",
+            "--provider",
+            "openrouter",
+            "--modelo",
+            "openai/gpt-4o-mini",
+        ]
+    )
+
+    config = build_llm_config(args)
+
+    assert config.provider == "openrouter"
+    assert config.api_key == "sk-or-test"
+    assert config.base_url == "https://openrouter.ai/api/v1"
+    assert config.model == "openai/gpt-4o-mini"

@@ -11,3 +11,6 @@ outputs/*
 !outputs/.gitkeep
 output/*
 !output/.gitkeep
+entrega/
+docs/cartaz/
+docs/diagramas/
